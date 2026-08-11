@@ -1,0 +1,107 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String             @id @default(cuid())
+  name         String
+  email        String             @unique
+  passwordHash String
+  role         String             @default("SALES") // ADMIN, SALES, WAREHOUSE, ACCOUNTS
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  customers    Customer[]         @relation("CreatedCustomers")
+  followUps    CustomerFollowUp[] @relation("CreatedFollowUps")
+  stockMoves   StockMovement[]    @relation("CreatedStockMovements")
+  challans     SalesChallan[]     @relation("CreatedChallans")
+}
+
+model Customer {
+  id           String             @id @default(cuid())
+  customerName String
+  mobile       String
+  email        String
+  businessName String
+  gstNumber    String
+  customerType String             @default("WHOLESALE") // RETAIL, WHOLESALE, DISTRIBUTOR
+  address      String
+  status       String             @default("LEAD") // LEAD, ACTIVE, INACTIVE
+  followUpDate DateTime?
+  notes        String?
+  createdBy    String
+  creator      User               @relation("CreatedCustomers", fields: [createdBy], references: [id], onDelete: Restrict)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  followUps    CustomerFollowUp[]
+  challans     SalesChallan[]
+}
+
+model CustomerFollowUp {
+  id           String   @id @default(cuid())
+  customerId   String
+  customer     Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  note         String
+  followUpDate DateTime
+  createdBy    String
+  creator      User     @relation("CreatedFollowUps", fields: [createdBy], references: [id], onDelete: Restrict)
+  createdAt    DateTime @default(now())
+}
+
+model Product {
+  id                String             @id @default(cuid())
+  productName       String
+  sku               String             @unique
+  category          String
+  unitPrice         Float
+  currentStock      Int                @default(0)
+  minimumStockAlert Int                @default(10)
+  warehouseLocation String
+  imageUrl          String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  stockMovements    StockMovement[]
+  challanItems      SalesChallanItem[]
+}
+
+model StockMovement {
+  id           String   @id @default(cuid())
+  productId    String
+  product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  quantity     Int
+  movementType String   // IN, OUT
+  reason       String
+  createdBy    String
+  creator      User     @relation("CreatedStockMovements", fields: [createdBy], references: [id], onDelete: Restrict)
+  createdAt    DateTime @default(now())
+}
+
+model SalesChallan {
+  id            String             @id @default(cuid())
+  challanNumber String             @unique
+  customerId    String
+  customer      Customer           @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  totalQuantity Int
+  status        String             @default("DRAFT") // DRAFT, CONFIRMED, CANCELLED
+  createdBy     String
+  creator       User               @relation("CreatedChallans", fields: [createdBy], references: [id], onDelete: Restrict)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  items         SalesChallanItem[]
+}
+
+model SalesChallanItem {
+  id                  String       @id @default(cuid())
+  challanId           String
+  challan             SalesChallan @relation(fields: [challanId], references: [id], onDelete: Cascade)
+  productId           String
+  product             Product      @relation(fields: [productId], references: [id], onDelete: Restrict)
+  productNameSnapshot String
+  skuSnapshot         String
+  unitPriceSnapshot   Float
+  quantity            Int
+}
